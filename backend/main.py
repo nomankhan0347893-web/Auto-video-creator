@@ -57,7 +57,10 @@ def create_script(topic: str = Form(...), provider: str = Form("mistral"), lengt
     if not topic.strip():
         raise HTTPException(400, "Topic cannot be empty.")
     session_id = _new_session()
-    script = generate_script(topic, provider, length)
+    try:
+        script = generate_script(topic, provider, length)
+    except Exception as exc:
+        raise HTTPException(500, str(exc)) from exc
     SESSION_STORE[session_id] = {"topic": topic, "script": script, "length": length}
     return {"session_id": session_id, "script": script}
 
@@ -68,7 +71,10 @@ def regenerate(session_id: str, provider: str = Form("mistral")):
     session = SESSION_STORE.get(session_id)
     if not session:
         raise HTTPException(404, "Session not found.")
-    new_script = regenerate_script(session["topic"], provider, session.get("length", "short"))
+    try:
+        new_script = regenerate_script(session["topic"], provider, session.get("length", "short"))
+    except Exception as exc:
+        raise HTTPException(500, str(exc)) from exc
     session["script"] = new_script
     return {"session_id": session_id, "script": new_script}
 
@@ -89,7 +95,10 @@ def create_voice(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "approved_script" not in session:
         raise HTTPException(400, "Approve a script before generating voice.")
-    audio_path = generate_voice(session["approved_script"])
+    try:
+        audio_path = generate_voice(session["approved_script"])
+    except Exception as exc:
+        raise HTTPException(500, str(exc)) from exc
     session["audio_path"] = audio_path
     return {"session_id": session_id, "audio_url": f"/api/audio/{session_id}"}
 
@@ -132,7 +141,10 @@ def create_video(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "photo_path" not in session:
         raise HTTPException(400, "Upload a photo first.")
-    video_path = generate_talking_video(session["photo_path"], session["approved_audio_path"])
+    try:
+        video_path = generate_talking_video(session["photo_path"], session["approved_audio_path"])
+    except Exception as exc:
+        raise HTTPException(500, str(exc)) from exc
     session["video_path"] = video_path
     return {"session_id": session_id, "video_url": f"/api/video-file/{session_id}"}
 

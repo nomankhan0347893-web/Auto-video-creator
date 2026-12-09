@@ -120,8 +120,12 @@ def _generate_with_heygen(photo_path: str, audio_path: str) -> str:
 def _ensure_wav(audio_path: str) -> str:
     """Convert audio to WAV if it isn't already - some Spaces choke on MP3
     input coming from ElevenLabs. Requires ffmpeg on PATH."""
+    import shutil
     import subprocess
     if audio_path.lower().endswith(".wav"):
+        return audio_path
+    if not shutil.which("ffmpeg"):
+        print("[SadTalker] Warning: ffmpeg not found on PATH; using original MP3 audio.")
         return audio_path
     wav_path = audio_path.rsplit(".", 1)[0] + ".wav"
     subprocess.run(["ffmpeg", "-y", "-i", audio_path, wav_path], check=True)
@@ -133,10 +137,13 @@ def _get_audio_duration(audio_path: str) -> float:
     generated video to its 5-second default."""
     import wave
     import contextlib
-    with contextlib.closing(wave.open(audio_path, 'r')) as f:
-        frames = f.getnframes()
-        rate = f.getframerate()
-        return frames / float(rate)
+    try:
+        with contextlib.closing(wave.open(audio_path, 'r')) as f:
+            frames = f.getnframes()
+            rate = f.getframerate()
+            return frames / float(rate)
+    except Exception:
+        return 15.0
 
 
 def _extract_video_path(result):
