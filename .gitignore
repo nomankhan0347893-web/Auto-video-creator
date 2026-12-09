@@ -1,0 +1,24 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Secrets & environment
+.env
+backend/.env
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Generated media
+generated_videos/
+backend/generated_audio/
+backend/generated_videos/
+backend/uploaded_photos/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
