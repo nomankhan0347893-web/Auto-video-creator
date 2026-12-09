@@ -27,10 +27,15 @@ from talking_photo_service import generate_talking_video
 
 app = FastAPI(title="Auto Video Creator API")
 
-# React (Vite/CRA) dev server usually runs on localhost:5173 or :3000
+# React (Vite/CRA) dev server and Vercel frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://auto-video-creator-one.vercel.app",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_methods=["*"],
     allow_headers=["*"],
 )
