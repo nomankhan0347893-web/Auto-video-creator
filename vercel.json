@@ -10,6 +10,11 @@
       "framework": "vite"
     }
   },
+  "functions": {
+    "backend/main.py": {
+      "maxDuration": 300
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

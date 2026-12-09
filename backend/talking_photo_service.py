@@ -273,6 +273,8 @@ def _generate_with_sadtalker(photo_path: str, audio_path: str) -> str:
     space_env = os.getenv("SADTALKER_SPACE")
     mirrors = [s.strip() for s in space_env.split(",")] if space_env else DEFAULT_SADTALKER_MIRRORS
     timeout_seconds = int(os.getenv("SADTALKER_TIMEOUT_SECONDS", "300"))
+    if os.getenv("VERCEL"):
+        timeout_seconds = min(timeout_seconds, 90)
 
     wav_path = _ensure_wav(audio_path)
     duration = _get_audio_duration(wav_path)
