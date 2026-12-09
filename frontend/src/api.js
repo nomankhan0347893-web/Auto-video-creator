@@ -2,7 +2,7 @@
 // Thin wrapper around fetch() so components never construct URLs themselves.
 // Matches the FastAPI routes in backend/main.py one-to-one.
 
-const BASE_URL = "http://localhost:8080";
+const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8080" : "");
 
 export async function createScript(topic, provider = "mistral", length = "short") {
   const form = new FormData();

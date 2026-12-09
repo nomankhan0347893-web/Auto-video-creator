@@ -30,7 +30,7 @@ load_dotenv()
 
 PROVIDER = os.getenv("TALKING_PHOTO_PROVIDER", "heygen").lower()
 HEYGEN_API_KEY = os.getenv("HEYGEN_API_KEY")
-VIDEO_OUTPUT_DIR = "generated_videos"
+VIDEO_OUTPUT_DIR = "/tmp/generated_videos" if os.getenv("VERCEL") else "generated_videos"
 
 os.makedirs(VIDEO_OUTPUT_DIR, exist_ok=True)
 

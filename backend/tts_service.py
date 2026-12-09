@@ -19,7 +19,7 @@ load_dotenv()
 
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb")
-AUDIO_OUTPUT_DIR = "generated_audio"
+AUDIO_OUTPUT_DIR = "/tmp/generated_audio" if os.getenv("VERCEL") else "generated_audio"
 
 os.makedirs(AUDIO_OUTPUT_DIR, exist_ok=True)
 

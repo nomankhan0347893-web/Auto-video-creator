@@ -35,7 +35,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-UPLOAD_DIR = "uploaded_photos"
+UPLOAD_DIR = "/tmp/uploaded_photos" if os.getenv("VERCEL") else "uploaded_photos"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # In-memory store of "approved" assets per session, so the final video step
