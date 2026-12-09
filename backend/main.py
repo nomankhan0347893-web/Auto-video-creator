@@ -56,6 +56,11 @@ def _new_session() -> str:
     return session_id
 
 
+@app.get("/")
+def health():
+    return {"status": "ok"}
+
+
 # --- Step 1 & 2: person types a topic -> website writes the script -------
 @app.post("/api/script")
 def create_script(topic: str = Form(...), provider: str = Form("mistral"), length: str = Form("short")):
