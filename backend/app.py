@@ -17,9 +17,18 @@ try:
         btn.click(_gpu_keepalive, outputs=out)
 
     demo.launch(prevent_thread_lock=True)
-    fastapi_app = getattr(demo, "server_app", None) or getattr(demo, "app", None)
-    if fastapi_app is not None and fastapi_app.middleware_stack is not None:
-        orig_stack = fastapi_app.middleware_stack
+    server = getattr(demo, "server", None)
+    config = getattr(server, "config", None)
+    target = (
+        getattr(demo, "server_app", None)
+        or getattr(demo, "app", None)
+        or getattr(config, "app", None)
+    )
+    while target is not None and not hasattr(target, "middleware_stack") and hasattr(target, "app"):
+        target = target.app
+
+    if target is not None and getattr(target, "middleware_stack", None) is not None:
+        orig_stack = target.middleware_stack
 
         async def _dispatch(scope, receive, send):
             if scope["type"] == "http" and scope.get("path", "").startswith("/v1"):
@@ -27,7 +36,10 @@ try:
                 return
             await orig_stack(scope, receive, send)
 
-        fastapi_app.middleware_stack = _dispatch
+        target.middleware_stack = _dispatch
+        print("[app.py] Hooked /v1 dispatch onto", type(target))
+    else:
+        print("[app.py] WARNING: could not find FastAPI app on demo")
 
     demo.block_thread()
 except ImportError:
