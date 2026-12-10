@@ -58,7 +58,7 @@ export default function VoiceScreen({ sessionId, onApproved }) {
               <div style={{ position: "relative", width: "56px", height: "56px" }}>
                 <div style={{
                   position: "absolute", inset: 0,
-                  border: "3px solid rgba(78,222,163,0.15)",
+                  border: "3px solid rgba(45,226,208,0.15)",
                   borderTopColor: "var(--color-primary)",
                   borderRadius: "50%",
                   animation: "spin 0.75s linear infinite",
