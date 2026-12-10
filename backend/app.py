@@ -31,7 +31,11 @@ try:
         orig_stack = target.middleware_stack
 
         async def _dispatch(scope, receive, send):
-            if scope["type"] == "http" and scope.get("path", "").startswith("/v1"):
+            path = scope.get("path", "")
+            if scope["type"] == "http" and (path.startswith("/v1") or path.startswith("/gradio_api/v1")):
+                if path.startswith("/gradio_api"):
+                    new_path = path[len("/gradio_api"):]
+                    scope = {**scope, "path": new_path, "raw_path": new_path.encode()}
                 await app(scope, receive, send)
                 return
             await orig_stack(scope, receive, send)

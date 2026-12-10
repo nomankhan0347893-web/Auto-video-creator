@@ -2,7 +2,8 @@
 // Thin wrapper around fetch() so components never construct URLs themselves.
 // Matches the FastAPI routes in backend/main.py one-to-one.
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8080" : "");
+const RAW_BASE_URL = (import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8080" : "")).replace(/\/$/, "");
+const BASE_URL = RAW_BASE_URL.endsWith(".hf.space") ? `${RAW_BASE_URL}/gradio_api` : RAW_BASE_URL;
 
 async function parseError(res) {
   const text = await res.text();
