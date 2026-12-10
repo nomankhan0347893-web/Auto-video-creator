@@ -165,11 +165,16 @@ def _call_sadtalker_mirror(space_name: str, photo_path: str, wav_path: str, dura
     endpoint and parameter signature based on the detected model/space version."""
     from gradio_client import Client, handle_file
 
+    import inspect
     print(f"[SadTalker] Initializing client for space: {space_name} with timeout: {timeout_seconds}s")
     hf_token = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN")
     client_kwargs = {"httpx_kwargs": {"timeout": float(timeout_seconds)}}
     if hf_token:
-        client_kwargs["hf_token"] = hf_token
+        init_params = inspect.signature(Client.__init__).parameters
+        if "token" in init_params:
+            client_kwargs["token"] = hf_token
+        elif "hf_token" in init_params:
+            client_kwargs["hf_token"] = hf_token
     # Set the timeout for the underlying httpx client used by gradio_client to prevent premature ReadTimeout
     client = Client(space_name, **client_kwargs)
     
