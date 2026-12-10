@@ -18,8 +18,17 @@ try:
 
     demo.launch(prevent_thread_lock=True)
     fastapi_app = getattr(demo, "server_app", None) or getattr(demo, "app", None)
-    if fastapi_app is not None:
-        fastapi_app.include_router(app.router)
+    if fastapi_app is not None and fastapi_app.middleware_stack is not None:
+        orig_stack = fastapi_app.middleware_stack
+
+        async def _dispatch(scope, receive, send):
+            if scope["type"] == "http" and scope.get("path", "").startswith("/api"):
+                await app(scope, receive, send)
+                return
+            await orig_stack(scope, receive, send)
+
+        fastapi_app.middleware_stack = _dispatch
+
     demo.block_thread()
 except ImportError:
     if __name__ == "__main__":
