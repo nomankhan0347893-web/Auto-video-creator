@@ -22,7 +22,7 @@ try:
         orig_stack = fastapi_app.middleware_stack
 
         async def _dispatch(scope, receive, send):
-            if scope["type"] == "http" and scope.get("path", "").startswith("/api"):
+            if scope["type"] == "http" and scope.get("path", "").startswith("/v1"):
                 await app(scope, receive, send)
                 return
             await orig_stack(scope, receive, send)

@@ -13,17 +13,33 @@ SadTalker, without touching this file at all.
 Run with:  uvicorn main:app --reload
 """
 
+import base64
 import os
-import shutil
 import uuid
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from chains import generate_script, regenerate_script
 from tts_service import generate_voice
 from talking_photo_service import generate_talking_video
+
+
+class ScriptRequest(BaseModel):
+    topic: str
+    provider: str = "mistral"
+    length: str = "short"
+
+
+class RegenerateRequest(BaseModel):
+    provider: str = "mistral"
+
+
+class PhotoUploadRequest(BaseModel):
+    filename: str = "photo.jpg"
+    content_base64: str
 
 app = FastAPI(title="Auto Video Creator API")
 
@@ -62,27 +78,27 @@ def health():
 
 
 # --- Step 1 & 2: person types a topic -> website writes the script -------
-@app.post("/api/script")
-def create_script(topic: str = Form(...), provider: str = Form("mistral"), length: str = Form("short")):
-    if not topic.strip():
+@app.post("/v1/script")
+def create_script(body: ScriptRequest):
+    if not body.topic.strip():
         raise HTTPException(400, "Topic cannot be empty.")
     session_id = _new_session()
     try:
-        script = generate_script(topic, provider, length)
+        script = generate_script(body.topic, body.provider, body.length)
     except Exception as exc:
         raise HTTPException(500, str(exc)) from exc
-    SESSION_STORE[session_id] = {"topic": topic, "script": script, "length": length}
+    SESSION_STORE[session_id] = {"topic": body.topic, "script": script, "length": body.length}
     return {"session_id": session_id, "script": script}
 
 
 # --- Step 3: "try again" button on the script screen ----------------------
-@app.post("/api/script/{session_id}/regenerate")
-def regenerate(session_id: str, provider: str = Form("mistral")):
+@app.post("/v1/script/{session_id}/regenerate")
+def regenerate(session_id: str, body: RegenerateRequest):
     session = SESSION_STORE.get(session_id)
     if not session:
         raise HTTPException(404, "Session not found.")
     try:
-        new_script = regenerate_script(session["topic"], provider, session.get("length", "short"))
+        new_script = regenerate_script(session["topic"], body.provider, session.get("length", "short"))
     except Exception as exc:
         raise HTTPException(500, str(exc)) from exc
     session["script"] = new_script
@@ -90,7 +106,7 @@ def regenerate(session_id: str, provider: str = Form("mistral")):
 
 
 # --- Step 3 (approve) ------------------------------------------------------
-@app.post("/api/script/{session_id}/approve")
+@app.post("/v1/script/{session_id}/approve")
 def approve_script(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session:
@@ -100,7 +116,7 @@ def approve_script(session_id: str):
 
 
 # --- Step 4 & 5: approved script -> ElevenLabs voice -----------------------
-@app.post("/api/voice/{session_id}")
+@app.post("/v1/voice/{session_id}")
 def create_voice(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "approved_script" not in session:
@@ -110,10 +126,10 @@ def create_voice(session_id: str):
     except Exception as exc:
         raise HTTPException(500, str(exc)) from exc
     session["audio_path"] = audio_path
-    return {"session_id": session_id, "audio_url": f"/api/audio/{session_id}"}
+    return {"session_id": session_id, "audio_url": f"/v1/audio/{session_id}"}
 
 
-@app.get("/api/audio/{session_id}")
+@app.get("/v1/audio/{session_id}")
 def get_audio(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "audio_path" not in session:
@@ -122,7 +138,7 @@ def get_audio(session_id: str):
 
 
 # --- Step 5 (approve voice) -------------------------------------------------
-@app.post("/api/voice/{session_id}/approve")
+@app.post("/v1/voice/{session_id}/approve")
 def approve_voice(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "audio_path" not in session:
@@ -132,21 +148,22 @@ def approve_voice(session_id: str):
 
 
 # --- Step 6: photo upload ----------------------------------------------------
-@app.post("/api/photo/{session_id}")
-def upload_photo(session_id: str, photo: UploadFile = File(...)):
+@app.post("/v1/photo/{session_id}")
+def upload_photo(session_id: str, body: PhotoUploadRequest):
     session = SESSION_STORE.get(session_id)
     if not session or "approved_audio_path" not in session:
         raise HTTPException(400, "Approve the voice recording before uploading a photo.")
-    ext = os.path.splitext(photo.filename)[1] or ".jpg"
+    ext = os.path.splitext(body.filename)[1] or ".jpg"
     photo_path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4().hex}{ext}")
+    raw_b64 = body.content_base64.split(",", 1)[-1]
     with open(photo_path, "wb") as f:
-        shutil.copyfileobj(photo.file, f)
+        f.write(base64.b64decode(raw_b64))
     session["photo_path"] = photo_path
     return {"status": "uploaded"}
 
 
 # --- Step 7 & 8: photo + approved audio -> talking video -------------------
-@app.post("/api/video/{session_id}")
+@app.post("/v1/video/{session_id}")
 def create_video(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "photo_path" not in session:
@@ -156,10 +173,10 @@ def create_video(session_id: str):
     except Exception as exc:
         raise HTTPException(500, str(exc)) from exc
     session["video_path"] = video_path
-    return {"session_id": session_id, "video_url": f"/api/video-file/{session_id}"}
+    return {"session_id": session_id, "video_url": f"/v1/video-file/{session_id}"}
 
 
-@app.get("/api/video-file/{session_id}")
+@app.get("/v1/video-file/{session_id}")
 def get_video(session_id: str):
     session = SESSION_STORE.get(session_id)
     if not session or "video_path" not in session:

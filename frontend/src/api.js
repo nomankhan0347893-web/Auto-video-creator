@@ -14,55 +14,66 @@ async function parseError(res) {
   }
 }
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function createScript(topic, provider = "mistral", length = "short") {
-  const form = new FormData();
-  form.append("topic", topic);
-  form.append("provider", provider);
-  form.append("length", length);
-  const res = await fetch(`${BASE_URL}/api/script`, { method: "POST", body: form });
+  const res = await fetch(`${BASE_URL}/v1/script`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic, provider, length }),
+  });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json(); // { session_id, script }
 }
 
 export async function regenerateScript(sessionId, provider = "mistral") {
-  const form = new FormData();
-  form.append("provider", provider);
-  const res = await fetch(`${BASE_URL}/api/script/${sessionId}/regenerate`, {
+  const res = await fetch(`${BASE_URL}/v1/script/${sessionId}/regenerate`, {
     method: "POST",
-    body: form,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider }),
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
 export async function approveScript(sessionId) {
-  const res = await fetch(`${BASE_URL}/api/script/${sessionId}/approve`, { method: "POST" });
+  const res = await fetch(`${BASE_URL}/v1/script/${sessionId}/approve`, { method: "POST" });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
 export async function createVoice(sessionId) {
-  const res = await fetch(`${BASE_URL}/api/voice/${sessionId}`, { method: "POST" });
+  const res = await fetch(`${BASE_URL}/v1/voice/${sessionId}`, { method: "POST" });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json(); // { audio_url }
 }
 
 export async function approveVoice(sessionId) {
-  const res = await fetch(`${BASE_URL}/api/voice/${sessionId}/approve`, { method: "POST" });
+  const res = await fetch(`${BASE_URL}/v1/voice/${sessionId}/approve`, { method: "POST" });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
 export async function uploadPhoto(sessionId, file) {
-  const form = new FormData();
-  form.append("photo", file);
-  const res = await fetch(`${BASE_URL}/api/photo/${sessionId}`, { method: "POST", body: form });
+  const content_base64 = await fileToBase64(file);
+  const res = await fetch(`${BASE_URL}/v1/photo/${sessionId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename: file.name || "photo.jpg", content_base64 }),
+  });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
 export async function createVideo(sessionId) {
-  const res = await fetch(`${BASE_URL}/api/video/${sessionId}`, { method: "POST" });
+  const res = await fetch(`${BASE_URL}/v1/video/${sessionId}`, { method: "POST" });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json(); // { video_url }
 }
