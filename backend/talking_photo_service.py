@@ -166,8 +166,12 @@ def _call_sadtalker_mirror(space_name: str, photo_path: str, wav_path: str, dura
     from gradio_client import Client, handle_file
 
     print(f"[SadTalker] Initializing client for space: {space_name} with timeout: {timeout_seconds}s")
+    hf_token = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN")
+    client_kwargs = {"httpx_kwargs": {"timeout": float(timeout_seconds)}}
+    if hf_token:
+        client_kwargs["hf_token"] = hf_token
     # Set the timeout for the underlying httpx client used by gradio_client to prevent premature ReadTimeout
-    client = Client(space_name, httpx_kwargs={"timeout": float(timeout_seconds)})
+    client = Client(space_name, **client_kwargs)
     
     print(f"[SadTalker] Inspecting API schema...")
     api_info = client.view_api(return_format="dict")
@@ -200,9 +204,9 @@ def _call_sadtalker_mirror(space_name: str, photo_path: str, wav_path: str, dura
             driven_audio=handle_file(wav_path),
             preprocess="crop",
             still_mode=True,
-            use_enhancer=True,
+            use_enhancer=False,
             batch_size=1,
-            size=256,
+            size="256",
             pose_style=0,
             facerender="facevid2vid",
             exp_scale=1,
@@ -282,12 +286,12 @@ def _generate_with_sadtalker(photo_path: str, audio_path: str) -> str:
     last_error = None
     for space_name in mirrors:
         print(f"[SadTalker] Trying mirror: {space_name}")
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
         try:
-            with concurrent.futures.ThreadPoolExecutor() as executor:
-                future = executor.submit(
-                    _call_sadtalker_mirror, space_name, photo_path, wav_path, duration, timeout_seconds
-                )
-                result = future.result(timeout=timeout_seconds)
+            future = executor.submit(
+                _call_sadtalker_mirror, space_name, photo_path, wav_path, duration, timeout_seconds
+            )
+            result = future.result(timeout=timeout_seconds)
         except Exception as e:
             # Add clean error logging showing mirror name, error type, and error message
             error_class = type(e).__name__
@@ -295,6 +299,8 @@ def _generate_with_sadtalker(photo_path: str, audio_path: str) -> str:
             print(f"[SadTalker FAIL] Mirror '{space_name}' failed with {error_class}: {error_details}")
             last_error = e
             continue  # try the next mirror
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
 
         video_path = _extract_video_path(result)
         if not video_path:
