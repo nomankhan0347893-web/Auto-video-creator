@@ -43,7 +43,7 @@ class PhotoUploadRequest(BaseModel):
 
 app = FastAPI(title="Auto Video Creator API")
 
-# React (Vite/CRA) dev server and Vercel frontend
+# React (Vite/CRA) dev server and Vercel / Netlify frontends
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -51,7 +51,7 @@ app.add_middleware(
         "http://localhost:3000",
         "https://auto-video-creator-one.vercel.app",
     ],
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origin_regex=r"https://.*\.(vercel|netlify)\.app",
     allow_methods=["*"],
     allow_headers=["*"],
 )

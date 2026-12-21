@@ -1,0 +1,14 @@
+# The React/Vite app lives in frontend/, so build it from there and publish
+# the generated dist/ folder. Without this, Netlify deploys the repo root,
+# which has no index.html and shows "Page not found".
+[build]
+  base = "frontend"
+  # Install dependencies (including dev tools like Vite) before building.
+  command = "npm install --include=dev && npm run build"
+  publish = "dist"
+
+# Single-page app fallback so any path loads the React app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
