@@ -341,3 +341,36 @@ header button {
     font-size: 16px;
   }
 }
+
+.existing {
+  margin-top: 20px;
+}
+.existing summary {
+  cursor: pointer;
+  color: #5031cd;
+  font-weight: 600;
+}
+.styleSample {
+  background: linear-gradient(115deg, #eeeef5, #85859b);
+  border-radius: 12px;
+  padding: 18px;
+  display: grid;
+  gap: 25px;
+  overflow-wrap: anywhere;
+}
+.styleSample strong {
+  color: inherit;
+  letter-spacing: normal;
+  font: bold 21px Arial;
+  text-shadow:
+    0 0 3px white,
+    0 0 6px #000;
+}
+.styleSample span {
+  text-align: center;
+  font: bold 18px Arial;
+  text-shadow:
+    -1px -1px 0 black,
+    1px 1px 0 black,
+    0 0 5px black;
+}

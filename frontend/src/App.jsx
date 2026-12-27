@@ -83,6 +83,16 @@ export default function App() {
   const [project, setProject] = useState(() => Date.now()),
     [rendering, setRendering] = useState(false);
   const abort = useRef(null);
+  const original = useRef(null);
+  const [imported, setImported] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [output, setOutput, outputUrl] = usePreview();
+  function clearExport() {
+    original.current = null;
+    setImported(false);
+    setVideo("");
+    setOutput(null);
+  }
 
   const [step, go] = useState(0),
     [topic, setTopic] = useState(""),
@@ -182,7 +192,7 @@ export default function App() {
     setTake(null);
     setAudio("");
     setFile(null);
-    setVideo("");
+    clearExport();
     setUploaded(false);
     setId("");
     navigate(0);
@@ -297,12 +307,40 @@ export default function App() {
       }
       await api.approveVoice(id);
       setUploaded(false);
-      setVideo("");
+      clearExport();
       navigate(3);
     });
   }
+  async function finishExport(controller) {
+    setEditing(true);
+    try {
+      const { compose } = await import("./compose");
+      const blob = await compose(
+        original.current,
+        { frame, quality: Number(quality), script, brand, color, captions },
+        controller.signal,
+        setBusy,
+      );
+      setOutput(blob);
+    } catch (e) {
+      if (!controller.signal.aborted) throw e;
+    } finally {
+      setEditing(false);
+    }
+  }
+
   function render() {
     run("Preparing portrait…", async () => {
+      if (original.current) {
+        const controller = new AbortController();
+        abort.current = controller;
+        try {
+          await finishExport(controller);
+        } finally {
+          abort.current = null;
+        }
+        return;
+      }
       if (!uploaded) {
         await api.uploadPhoto(id, file);
         setUploaded(true);
@@ -322,12 +360,30 @@ export default function App() {
         }
       }, 1000);
       try {
+        const browserExport = api.BASE_URL.includes(".hf.space/");
         const res = await api.createVideo(
           id,
-          { frame, quality: Number(quality), captions, brand, color },
+          browserExport
+            ? { frame: "original", captions: "off", brand: "" }
+            : { frame, quality: Number(quality), captions, brand, color },
           controller.signal,
         );
-        setVideo(api.BASE_URL + res.video_url + "?v=" + Date.now());
+        const url = api.BASE_URL + res.video_url + "?v=" + Date.now();
+        setVideo(url);
+        clearInterval(poll);
+        setRendering(false);
+        if (browserExport) {
+          setBusy("Preparing the original video…");
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok)
+            throw Error(
+              "Cannot read the original MP4. Download it and use Edit existing MP4.",
+            );
+          original.current = await response.blob();
+          if (brand.trim() || captions !== "off" || frame !== "original")
+            await finishExport(controller);
+          else setOutput(original.current);
+        }
       } catch (e) {
         if (e.name !== "AbortError") throw e;
       } finally {
@@ -361,9 +417,12 @@ export default function App() {
           {steps.map((name, i) => (
             <button
               key={name}
-              disabled={locked || i >= step}
+              disabled={locked || i >= step || (imported && i > 0)}
               aria-current={step === i ? "step" : undefined}
-              onClick={() => navigate(i)}
+              onClick={() => {
+                if (imported) clearExport();
+                navigate(i);
+              }}
             >
               <b>{i < step ? "✓" : i + 1}</b>
               {name}
@@ -586,31 +645,70 @@ export default function App() {
                 Use narration →
               </button>
             )}
-            {step === 3 && (
-              <fieldset disabled={locked}>
+            {step === 0 && (
+              <details className="existing">
+                <summary>Edit existing MP4</summary>
+                <p>
+                  Add subtitles or a watermark to a downloaded video. The file
+                  stays in this browser.
+                </p>
                 <label>
-                  Portrait · JPEG or PNG, up to 8 MB
+                  Select MP4
                   <input
+                    disabled={locked}
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept="video/mp4"
                     onChange={(e) => {
-                      const f = e.target.files[0];
-                      if (!f) return;
-                      if (f.size > 8388608) {
-                        setError("Choose a smaller photo.");
-                        e.target.value = "";
-                        setFile(null);
-                        setVideo("");
-                        return;
-                      }
-                      setFile(f);
-                      setVideo("");
-                      setUploaded(false);
-                      setError("");
+                      const source = e.target.files[0];
+                      if (!source) return;
+                      clearExport();
+                      original.current = source;
+                      setImported(true);
+                      setOutput(source);
+                      navigate(3);
                     }}
                   />
                 </label>
-                {photo && !video && <img alt="Selected portrait" src={photo} />}
+              </details>
+            )}
+            {step === 3 && (
+              <fieldset disabled={locked}>
+                {imported ? (
+                  <label>
+                    Spoken script for subtitles
+                    <textarea
+                      maxLength={12000}
+                      value={script}
+                      onChange={(e) => setScript(e.target.value)}
+                    />
+                  </label>
+                ) : (
+                  <label>
+                    Portrait · JPEG or PNG, up to 8 MB
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      onChange={(e) => {
+                        const f = e.target.files[0];
+                        if (!f) return;
+                        if (f.size > 8388608) {
+                          setError("Choose a smaller photo.");
+                          e.target.value = "";
+                          setFile(null);
+                          clearExport();
+                          return;
+                        }
+                        setFile(f);
+                        clearExport();
+                        setUploaded(false);
+                        setError("");
+                      }}
+                    />
+                  </label>
+                )}
+                {photo && !imported && !video && (
+                  <img alt="Selected portrait" src={photo} />
+                )}
                 <div className="row">
                   <Select
                     label="Frame"
@@ -671,13 +769,37 @@ export default function App() {
                     />
                   </label>
                 </div>
-                <button className="primary" disabled={!file} onClick={render}>
-                  {video ? "Export with these settings" : "Create video"}
+                {(brand.trim() || captions !== "off") && (
+                  <div className="styleSample" aria-label="Overlay preview">
+                    <strong style={{ color }}>{brand}</strong>
+                    {captions !== "off" && (
+                      <span
+                        style={{
+                          color: captions === "yellow" ? "#ffdf36" : "white",
+                        }}
+                      >
+                        {script.trim().split(/\s+/).slice(0, 6).join(" ") ||
+                          "Enter your script above"}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <button
+                  className="primary"
+                  disabled={!file && !imported}
+                  onClick={render}
+                >
+                  {video || imported
+                    ? "Export with these settings"
+                    : "Create video"}
                 </button>
-                {video && (
+                {(video || output) && (
                   <>
-                    <video controls src={video} />
-                    <a href={video} download>
+                    <video controls playsInline src={outputUrl || video} />
+                    <a
+                      href={outputUrl || video}
+                      download="Auto-Video-Creator.mp4"
+                    >
                       Download last export ↓
                     </a>
                   </>
@@ -685,14 +807,30 @@ export default function App() {
               </fieldset>
             )}
             {busy && <p role="status">{busy}</p>}
-            {rendering && (
+            {editing && (
+              <button onClick={() => abort.current?.abort()}>
+                Cancel export
+              </button>
+            )}
+            {rendering && !editing && (
               <>
                 <progress aria-label="Rendering" />
                 <button onClick={cancel}>Cancel render</button>
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            {step > 0 && (
+            {imported && (
+              <button
+                disabled={locked}
+                onClick={() => {
+                  clearExport();
+                  navigate(0);
+                }}
+              >
+                Back to editor
+              </button>
+            )}
+            {step > 0 && !imported && (
               <button
                 className="back"
                 disabled={locked}
