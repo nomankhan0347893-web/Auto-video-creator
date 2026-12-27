@@ -4,7 +4,7 @@ Turn a topic and a portrait into a short talking-head video. The app asks you to
 
 ## Live demo
 
-[Open the portfolio demo](https://auto-video-creator-r0t8jpm33-kashifkhan09001-labs-projects.vercel.app). This deployment link may require Vercel sign-in.
+[Open the latest production demo](https://auto-video-creator-one.vercel.app/). Bookmark this address to follow new production releases.
 
 ## Setup
 
