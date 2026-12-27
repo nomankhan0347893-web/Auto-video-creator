@@ -42,7 +42,7 @@ def build_script_chain(provider: str | None = None, length: str = "short"):
     """
     Returns a fresh chain bound to whichever provider is requested.
     We rebuild it per-request (instead of a global singleton) so the
-    'provider' query param can switch between Mistral/Groq/Gemini live.
+    'provider' query param can switch between Groq/Gemini live.
     """
     llm = get_llm(provider)
     if length == "long":
@@ -79,13 +79,14 @@ def build_regenerate_chain(provider: str | None = None, length: str = "short"):
     return prompt | llm | StrOutputParser()
 
 
-def generate_script(topic: str, provider: str | None = None, length: str = "short") -> str:
-    """Step 2 of the PDF flow."""
-    chain = build_script_chain(provider, length)
-    return chain.invoke({"topic": topic})
-
-
-def regenerate_script(topic: str, provider: str | None = None, length: str = "short") -> str:
-    """Step 3's 'try again' button."""
-    chain = build_regenerate_chain(provider, length)
-    return chain.invoke({"topic": topic})
+def generate_script(topic, provider=None, length="short", language="Roman Urdu", style="Explainer", rewrite=False):
+    if language == "Roman Urdu" and style == "Explainer":
+        build = build_regenerate_chain if rewrite else build_script_chain
+        return build(provider, length).invoke({"topic": topic})
+    target = "3 to 6 minutes" if length == "long" else DURATION_MAP.get(length, "90 seconds")
+    instruction = (f"Write a {style} video voiceover in {language} lasting about {target}. "
+                   "Return only spoken text, with a hook and a clear ending. No title, headings or timestamps.")
+    if rewrite:
+        instruction += " Use a fresh angle and a different opening."
+    prompt = ChatPromptTemplate.from_messages([("system", instruction), ("human", "{topic}")])
+    return (prompt | get_llm(provider) | StrOutputParser()).invoke({"topic": topic})

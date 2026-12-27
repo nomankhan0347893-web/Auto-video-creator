@@ -1,143 +1,748 @@
-import { useState } from "react";
-import TopicScreen from "./components/TopicScreen";
-import ScriptScreen from "./components/ScriptScreen";
-import VoiceScreen from "./components/VoiceScreen";
-import PhotoAndVideoScreen from "./components/PhotoAndVideoScreen";
+import { useState, useRef, useEffect } from "react";
+import * as api from "./api";
 
-const STEPS = [
-  { id: "topic",  icon: "subject",           name: "Topic",  desc: "Define the subject" },
-  { id: "script", icon: "description",       name: "Script", desc: "AI generation" },
-  { id: "voice",  icon: "record_voice_over", name: "Voice",  desc: "Synthesize audio" },
-  { id: "video",  icon: "movie",             name: "Video",  desc: "Final assembly" },
+const steps = ["Idea", "Script", "Voice", "Video"];
+const engines = {
+  eleven: "ElevenLabs · Uses credits",
+  edge: "Edge · Free",
+  google: "Google gTTS · Free",
+  piper: "Piper · Free, English only",
+};
+const frames = {
+  original: "Original",
+  portrait: "9:16 Vertical",
+  square: "1:1 Square",
+  landscape: "16:9 Wide",
+};
+const titles = [
+  "What’s your video about?",
+  "Make it sound like you",
+  "Choose your narration",
+  "Frame your video",
+];
+const tips = [
+  "Describe your audience and the point you want them to remember. Pick a language and template or paste your own script.",
+  "Read your draft aloud. Short sentences and natural pauses help the narration flow.",
+  "Listen for names and pronunciations before continuing. Try a different voice or record your own take.",
+  "Use a well-lit, front-facing portrait with one visible face. Only use photos and recordings you have permission to share.",
 ];
 
+function Select({ label, value, options, change }) {
+  return (
+    <label>
+      {label}
+      <select value={value} onChange={(e) => change(e.target.value)}>
+        {Object.entries(options).map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function usePreview() {
+  const [media, setMedia] = useState({ file: null, url: "" });
+  useEffect(
+    () => () => {
+      if (media.url) URL.revokeObjectURL(media.url);
+    },
+    [media],
+  );
+  return [
+    media.file,
+    (file) => setMedia({ file, url: file ? URL.createObjectURL(file) : "" }),
+    media.url,
+  ];
+}
+
+function loadDrafts() {
+  try {
+    return JSON.parse(localStorage.getItem("studio.drafts") || "[]");
+  } catch {
+    return [];
+  }
+}
+const languages = {
+  "Roman Urdu": "ur",
+  English: "en",
+  Urdu: "ur",
+  Hindi: "hi",
+};
+const choices = (keys) => Object.fromEntries(keys.map((key) => [key, key]));
+
 export default function App() {
-  const [step, setStep]           = useState("topic");
-  const [sessionId, setSessionId] = useState(null);
-  const [script, setScript]       = useState("");
+  const [lang, setLang] = useState("Roman Urdu"),
+    [style, setStyle] = useState("Explainer");
+  const [captions, setCaptions] = useState("off"),
+    [brand, setBrand] = useState(""),
+    [color, setColor] = useState("#ffffff");
+  const [history, setHistory] = useState(loadDrafts),
+    [manual, setManual] = useState(false);
+  const [project, setProject] = useState(() => Date.now()),
+    [rendering, setRendering] = useState(false);
+  const abort = useRef(null);
 
-  const goTo = (nextStep) => setStep(nextStep);
+  const [step, go] = useState(0),
+    [topic, setTopic] = useState(""),
+    [provider, setProvider] = useState("groq"),
+    [length, setLength] = useState("20s");
+  const [id, setId] = useState(""),
+    [script, setScript] = useState("");
+  const [engine, setEngine] = useState("edge"),
+    [language, setLanguage] = useState("ur"),
+    [gender, setGender] = useState("female");
+  const [audio, setAudio] = useState(""),
+    [take, setTake, clip] = usePreview(),
+    [recording, setRecording] = useState(false);
+  const recorder = useRef(null),
+    timer = useRef(null);
+  const [file, setFile, photo] = usePreview(),
+    [uploaded, setUploaded] = useState(false),
+    [frame, setFrame] = useState("original"),
+    [quality, setQuality] = useState("720"),
+    [video, setVideo] = useState("");
+  const [busy, setBusy] = useState(""),
+    [error, setError] = useState("");
 
-  const currentIndex = STEPS.findIndex((s) => s.id === step);
-
+  const locked = !!busy || recording;
+  const words = script.trim().split(/\s+/).filter(Boolean).length;
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      recorder.current?.stream.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!topic.trim() && !script.trim()) return;
+    const snapshot = {
+      project,
+      topic,
+      script,
+      lang,
+      style,
+      length,
+      brand,
+      color,
+      captions,
+      frame,
+      quality,
+      manual,
+    };
+    const update = () => {
+      const next = [
+        snapshot,
+        ...loadDrafts().filter((d) => d.project !== project),
+      ].slice(0, 12);
+      try {
+        localStorage.setItem("studio.drafts", JSON.stringify(next));
+        setHistory(next);
+      } catch {
+        setError(
+          "Browser storage is unavailable. Copy your script before leaving.",
+        );
+      }
+    };
+    const task = setTimeout(update, 300);
+    window.addEventListener("pagehide", update);
+    return () => {
+      clearTimeout(task);
+      window.removeEventListener("pagehide", update);
+    };
+  }, [
+    project,
+    topic,
+    script,
+    lang,
+    style,
+    length,
+    brand,
+    color,
+    captions,
+    frame,
+    quality,
+    manual,
+  ]);
+  function restore(d) {
+    setProject(d.project || Date.now());
+    setTopic(d.topic || "");
+    setScript(d.script || "");
+    setStyle(d.style || "Explainer");
+    setLang(d.lang || "Roman Urdu");
+    setLanguage(languages[d.lang] || "ur");
+    setLength(d.length || "20s");
+    setFrame(d.frame || "original");
+    setQuality(d.quality || "720");
+    setCaptions(d.captions || "off");
+    setBrand(d.brand || "");
+    setColor(d.color || "#ffffff");
+    setManual(!!d.script || !!d.manual);
+    setTake(null);
+    setAudio("");
+    setFile(null);
+    setVideo("");
+    setUploaded(false);
+    setId("");
+    navigate(0);
+  }
+  function navigate(i) {
+    setError("");
+    go(i);
+    window.scrollTo(0, 0);
+  }
+  async function run(label, fn) {
+    setBusy(label);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(
+        e.message === "Failed to fetch"
+          ? "Cannot reach the server. Check your connection and try again."
+          : e.message,
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+  function draft() {
+    run(
+      manual && step === 0 ? "Opening script…" : "Writing your draft…",
+      async () => {
+        const result =
+          step === 0
+            ? await api.createScript(topic.trim(), provider, length, {
+                language: lang,
+                style,
+                draft: manual ? script : "",
+              })
+            : await api.regenerateScript(id, provider);
+        setId(result.session_id);
+        setLanguage(languages[lang]);
+        setScript(result.script);
+        navigate(1);
+      },
+    );
+  }
+  function voiceSettings(change) {
+    return (value) => {
+      change(value);
+      setAudio("");
+      setError("");
+    };
+  }
+  function synthesize() {
+    run("Preparing narration…", async () => {
+      const res = await api.createVoice(id, {
+        engine,
+        language,
+        male: gender === "male",
+      });
+      setAudio(api.BASE_URL + res.audio_url + "?v=" + Date.now());
+    });
+  }
+  function record() {
+    if (recording) {
+      recorder.current.stop();
+      return;
+    }
+    run("Waiting for microphone…", async () => {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
+        throw Error(
+          "Use a browser with microphone support on HTTPS or localhost.",
+        );
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const release = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        clearTimeout(timer.current);
+        setRecording(false);
+      };
+      try {
+        const mic = new MediaRecorder(stream, { audioBitsPerSecond: 96000 });
+        recorder.current = mic;
+        const chunks = [];
+        mic.ondataavailable = (e) => chunks.push(e.data);
+        mic.onstop = () => {
+          release();
+          setTake(new Blob(chunks, { type: mic.mimeType }));
+        };
+        mic.onerror = () => {
+          release();
+          setError("Recording interrupted. Try again.");
+        };
+        mic.start();
+        setRecording(true);
+        setTake(null);
+        timer.current = setTimeout(() => {
+          if (mic.state === "recording") mic.stop();
+        }, 360000);
+      } catch (e) {
+        release();
+        throw e;
+      }
+    });
+  }
+  function approve() {
+    run("Saving narration…", async () => {
+      if (engine === "record") {
+        const recording = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(Error("Could not read recording."));
+          reader.readAsDataURL(take);
+        });
+        await api.createVoice(id, { engine, recording });
+      }
+      await api.approveVoice(id);
+      setUploaded(false);
+      setVideo("");
+      navigate(3);
+    });
+  }
+  function render() {
+    run("Preparing portrait…", async () => {
+      if (!uploaded) {
+        await api.uploadPhoto(id, file);
+        setUploaded(true);
+      }
+      const controller = new AbortController();
+      abort.current = controller;
+      setBusy("Starting render…");
+      const poll = setInterval(async () => {
+        try {
+          const { stage } = await api.renderStatus(id);
+          if (stage && abort.current === controller) {
+            setBusy(stage + "…");
+            setRendering(true);
+          }
+        } catch {
+          /* A temporary status failure does not interrupt the render. */
+        }
+      }, 1000);
+      try {
+        const res = await api.createVideo(
+          id,
+          { frame, quality: Number(quality), captions, brand, color },
+          controller.signal,
+        );
+        setVideo(api.BASE_URL + res.video_url + "?v=" + Date.now());
+      } catch (e) {
+        if (e.name !== "AbortError") throw e;
+      } finally {
+        clearInterval(poll);
+        abort.current = null;
+        setRendering(false);
+      }
+    });
+  }
+  async function cancel() {
+    const controller = abort.current;
+    try {
+      const result = await api.renderStatus(id, "DELETE");
+      if (result.cancelled) controller?.abort();
+    } catch {
+      setError("Could not cancel the render. Try again.");
+    }
+  }
   return (
     <>
-      {/* ── Animated background orbs ── */}
-      <div className="bg-orbs" aria-hidden="true">
-        <div className="bg-orb bg-orb-1" />
-        <div className="bg-orb bg-orb-2" />
-      </div>
-
-      {/* ── Top App Bar ── */}
-      <header className="top-bar">
-        <div className="top-bar-logo">
-          <span className="top-bar-icon">movie_edit</span>
-          <span className="top-bar-title">Auto Video Creator</span>
-        </div>
-        <span className="top-bar-badge">Phase 3 Project</span>
+      <header>
+        <strong>
+          <i>▶</i> Auto Video Creator
+        </strong>
+        <button disabled={locked} onClick={() => restore({ brand, color })}>
+          ＋ New project
+        </button>
       </header>
-
-      {/* ── Desktop Sidebar ── */}
-      <aside className="sidebar" aria-label="Workflow steps">
-        <p className="sidebar-label">Workflow</p>
-        <div className="sidebar-steps">
-          {STEPS.map((s, i) => {
-            const isDone   = i < currentIndex;
-            const isActive = s.id === step;
-            return (
-              <div
-                key={s.id}
-                className={`sidebar-step${isActive ? " active" : ""}${isDone ? " done" : ""}`}
-              >
-                <div className="sidebar-step-dot">
-                  <span className="sidebar-step-icon">{s.icon}</span>
-                </div>
-                <div>
-                  <div className="sidebar-step-name">{s.name}</div>
-                  <div className="sidebar-step-desc">{s.desc}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </aside>
-
-      {/* ── Main Layout ── */}
-      <div className="main-layout">
-        <main className="content-area">
-          <div className="content-inner fade-up" key={step}>
-
-            {/* Mobile step chips */}
-            <div className="step-chip-row" role="tablist" aria-label="Progress steps">
-              {STEPS.map((s, i) => {
-                const isDone   = i < currentIndex;
-                const isActive = s.id === step;
-                return (
-                  <span
-                    key={s.id}
-                    role="tab"
-                    aria-selected={isActive}
-                    className={`step-chip${isActive ? " active" : ""}${isDone ? " done" : ""}`}
-                  >
-                    {i + 1}. {s.name}
-                  </span>
-                );
-              })}
-            </div>
-
-            {/* ── Screens ── */}
-            {step === "topic" && (
-              <TopicScreen
-                onScriptCreated={(id, generatedScript) => {
-                  setSessionId(id);
-                  setScript(generatedScript);
-                  goTo("script");
-                }}
-              />
-            )}
-
-            {step === "script" && (
-              <ScriptScreen
-                sessionId={sessionId}
-                script={script}
-                onScriptChanged={setScript}
-                onApproved={() => goTo("voice")}
-              />
-            )}
-
-            {step === "voice" && (
-              <VoiceScreen
-                sessionId={sessionId}
-                onApproved={() => goTo("video")}
-              />
-            )}
-
-            {step === "video" && (
-              <PhotoAndVideoScreen sessionId={sessionId} />
-            )}
-          </div>
-        </main>
-      </div>
-
-      {/* ── Mobile Bottom Nav ── */}
-      <nav className="bottom-nav" aria-label="Step navigation">
-        {STEPS.map((s, i) => {
-          const isDone   = i < currentIndex;
-          const isActive = s.id === step;
-          return (
+      <main>
+        <nav aria-label="Progress">
+          {steps.map((name, i) => (
             <button
-              key={s.id}
-              className={`bottom-nav-item${isActive ? " active" : ""}${isDone ? " done" : ""}`}
-              aria-label={s.name}
-              tabIndex={0}
-              disabled
+              key={name}
+              disabled={locked || i >= step}
+              aria-current={step === i ? "step" : undefined}
+              onClick={() => navigate(i)}
             >
-              <span className="bottom-nav-item-icon">{s.icon}</span>
-              <span className="bottom-nav-item-label">{s.name}</span>
+              <b>{i < step ? "✓" : i + 1}</b>
+              {name}
             </button>
-          );
-        })}
-      </nav>
+          ))}
+        </nav>
+        <article>
+          <section>
+            <small>STEP 0{step + 1} / 04</small>
+            <h1>{titles[step]}</h1>
+            <fieldset disabled={locked}>
+              {step === 0 && (
+                <>
+                  <div className="row">
+                    <Select
+                      label="Script language"
+                      options={choices(Object.keys(languages))}
+                      value={lang}
+                      change={setLang}
+                    />
+                    <Select
+                      label="Template"
+                      options={choices([
+                        "Explainer",
+                        "Quick tips",
+                        "Short story",
+                        "Product demo",
+                      ])}
+                      value={style}
+                      change={setStyle}
+                    />
+                  </div>
+                  <label>
+                    Video idea
+                    <textarea
+                      maxLength={1500}
+                      placeholder="Explain how solar panels work to a curious teenager…"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                    />
+                  </label>
+                  <div className="row">
+                    <button
+                      aria-pressed={!manual}
+                      onClick={() => setManual(false)}
+                    >
+                      AI draft
+                    </button>
+                    <button
+                      aria-pressed={manual}
+                      onClick={() => setManual(true)}
+                    >
+                      My script
+                    </button>
+                  </div>
+                  {manual && (
+                    <label>
+                      Paste or edit your script
+                      <textarea
+                        rows={6}
+                        maxLength={12000}
+                        value={script}
+                        onChange={(e) => setScript(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {!manual && (
+                    <>
+                      {" "}
+                      <div className="examples">
+                        Try a topic{" "}
+                        {[
+                          "AI in everyday life",
+                          "Saving money",
+                          "Space travel",
+                        ].map((t) => (
+                          <button key={t} onClick={() => setTopic(t)}>
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="row">
+                        <Select
+                          label="Script model"
+                          value={provider}
+                          change={setProvider}
+                          options={{
+                            groq: "Groq · GPT-OSS 20B",
+                            gemini: "Gemini · Flash Lite",
+                          }}
+                        />
+                        <Select
+                          label="Target length"
+                          value={length}
+                          change={setLength}
+                          options={{
+                            "10s": "10 seconds",
+                            "20s": "20 seconds",
+                            "40s": "40 seconds",
+                            "1m": "1 minute",
+                            "90s": "90 seconds",
+                            long: "3–6 minutes",
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={!topic.trim() || (manual && !script.trim())}
+                    onClick={draft}
+                  >
+                    {manual ? "Review script →" : "Generate script →"}
+                  </button>
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  <label>
+                    Script
+                    <textarea
+                      rows={10}
+                      maxLength={12000}
+                      value={script}
+                      onChange={(e) => setScript(e.target.value)}
+                    />
+                  </label>
+                  <p>
+                    {words} words · About {Math.ceil(words / 2.4)} seconds
+                  </p>
+                  <div className="row">
+                    <button onClick={draft}>Rewrite draft</button>
+                    <button
+                      className="primary"
+                      disabled={!words}
+                      onClick={() =>
+                        run("Saving script…", async () => {
+                          await api.approveScript(id, script);
+                          setAudio("");
+                          setTake(null);
+                          navigate(2);
+                        })
+                      }
+                    >
+                      Choose voice →
+                    </button>
+                  </div>
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  <div className="row">
+                    {["AI voice", "Record myself"].map((name, i) => (
+                      <button
+                        key={name}
+                        aria-pressed={(engine === "record") === Boolean(i)}
+                        onClick={() =>
+                          voiceSettings(setEngine)(i ? "record" : "edge")
+                        }
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  {engine !== "record" && (
+                    <>
+                      <Select
+                        label="Voice service"
+                        value={engine}
+                        change={voiceSettings(setEngine)}
+                        options={engines}
+                      />
+                      <div className="row">
+                        {engine !== "google" && (
+                          <Select
+                            label="Voice"
+                            options={{ female: "Female", male: "Male" }}
+                            value={gender}
+                            change={voiceSettings(setGender)}
+                          />
+                        )}
+                        {["edge", "google"].includes(engine) && (
+                          <Select
+                            label="Language"
+                            options={{ ur: "Urdu", hi: "Hindi", en: "English" }}
+                            value={language}
+                            change={voiceSettings(setLanguage)}
+                          />
+                        )}
+                      </div>
+                      <button onClick={synthesize}>
+                        {audio ? "Regenerate audio" : "Generate audio"}
+                      </button>
+                      {audio && <audio controls src={audio} />}
+                    </>
+                  )}
+                </>
+              )}
+            </fieldset>
+            {step === 2 && engine === "record" && (
+              <>
+                <blockquote>{script}</blockquote>
+                <p>Up to 6 minutes. Your take uploads when you continue.</p>
+                <button disabled={!!busy} onClick={record}>
+                  {recording
+                    ? "■ Stop recording"
+                    : take
+                      ? "Record again"
+                      : "● Start recording"}
+                </button>
+                {clip && <audio controls src={clip} />}
+              </>
+            )}
+            {step === 2 && (
+              <button
+                className="primary"
+                disabled={locked || !(engine === "record" ? take : audio)}
+                onClick={approve}
+              >
+                Use narration →
+              </button>
+            )}
+            {step === 3 && (
+              <fieldset disabled={locked}>
+                <label>
+                  Portrait · JPEG or PNG, up to 8 MB
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    onChange={(e) => {
+                      const f = e.target.files[0];
+                      if (!f) return;
+                      if (f.size > 8388608) {
+                        setError("Choose a smaller photo.");
+                        e.target.value = "";
+                        setFile(null);
+                        setVideo("");
+                        return;
+                      }
+                      setFile(f);
+                      setVideo("");
+                      setUploaded(false);
+                      setError("");
+                    }}
+                  />
+                </label>
+                {photo && !video && <img alt="Selected portrait" src={photo} />}
+                <div className="row">
+                  <Select
+                    label="Frame"
+                    value={frame}
+                    change={setFrame}
+                    options={frames}
+                  />
+                  {frame !== "original" && (
+                    <Select
+                      label="Resolution"
+                      value={quality}
+                      change={setQuality}
+                      options={{
+                        480: "480p",
+                        720: "720p HD",
+                        1080: "1080p Full HD",
+                      }}
+                    />
+                  )}
+                </div>
+                <p>
+                  {frame === "original"
+                    ? "Keep the generator’s original size and quality."
+                    : "Black bars preserve the full picture. Upscaling adds no new detail."}
+                </p>
+                <Select
+                  label="Burn-in subtitles"
+                  value={captions}
+                  change={setCaptions}
+                  options={{
+                    off: "Off",
+                    white: "White with outline",
+                    yellow: "Yellow with outline",
+                  }}
+                />
+                {captions !== "off" && (
+                  <p>
+                    Timing is estimated from the script. Match your recording to
+                    the script for best results.
+                  </p>
+                )}
+                <div className="row">
+                  <label>
+                    Brand name
+                    <input
+                      maxLength={36}
+                      placeholder="Optional watermark"
+                      value={brand}
+                      onChange={(e) => setBrand(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Brand color
+                    <input
+                      type="color"
+                      value={color}
+                      onChange={(e) => setColor(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <button className="primary" disabled={!file} onClick={render}>
+                  {video ? "Export with these settings" : "Create video"}
+                </button>
+                {video && (
+                  <>
+                    <video controls src={video} />
+                    <a href={video} download>
+                      Download last export ↓
+                    </a>
+                  </>
+                )}
+              </fieldset>
+            )}
+            {busy && <p role="status">{busy}</p>}
+            {rendering && (
+              <>
+                <progress aria-label="Rendering" />
+                <button onClick={cancel}>Cancel render</button>
+              </>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {step > 0 && (
+              <button
+                className="back"
+                disabled={locked}
+                onClick={() => navigate(step - 1)}
+              >
+                ← Back to {steps[step - 1].toLowerCase()}
+              </button>
+            )}
+          </section>
+          <aside>
+            <div className="art" aria-hidden="true">
+              <div>▶</div>
+            </div>
+            <small>STUDIO TIP</small>
+            <h2>
+              {
+                [
+                  "Start with one idea",
+                  "Find your rhythm",
+                  "Check the delivery",
+                  "Keep faces clear",
+                ][step]
+              }
+            </h2>
+            <p>{tips[step]}</p>
+            <div className="drafts">
+              <h2>Recent drafts</h2>
+              <p>
+                Up to 12 scripts and settings autosaved in this browser. Photos
+                and audio stay out of draft history.
+              </p>
+              {history.map((d) => (
+                <button
+                  key={d.project}
+                  disabled={locked}
+                  onClick={() => restore(d)}
+                >
+                  {d.topic || "Untitled"}
+                  <small>
+                    {d.lang} · {d.style}
+                  </small>
+                </button>
+              ))}
+            </div>
+            {step === 2 && engine !== "record" && (
+              <blockquote>{script}</blockquote>
+            )}
+          </aside>
+        </article>
+      </main>
     </>
   );
 }

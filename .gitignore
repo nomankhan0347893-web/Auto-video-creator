@@ -22,3 +22,7 @@ backend/uploaded_photos/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+.venv-*/
+.env.*
+!.env.example

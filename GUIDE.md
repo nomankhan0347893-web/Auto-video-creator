@@ -1,194 +1,251 @@
-# Auto Video Creator — Full Walkthrough (LangChain + Mistral, no OpenAI)
+# Auto Video Creator | Roman Urdu setup guide
 
-This guide follows the PDF section by section. Code lives in `backend/` and
-`frontend/`, referenced by filename as we go.
+[Download the PDF](docs/Auto-Video-Creator-Setup.pdf)
 
----
 
-## 1. "What you are going to build" — in plain terms
+## 1. Auto Video Creator
 
-Four things need to happen in order, and each one hands its output to the next:
+Roman Urdu setup guide   /   Windows 10 aur 11   /   PowerShell
 
-```
-topic (text) → script (text) → voice (audio) → talking video (video)
-```
+### Apni pehli video kaise banayein?
 
-The PDF's one hard rule: **the person approves every stage before the next
-one starts.** That's why the backend never chains all four steps together
-automatically — it exposes one endpoint per stage and waits for the frontend
-to call the next one only after an "approve" click.
+Is guide mein aap project download karenge, zaroori tools install karenge aur ek tasveer aur awaaz se MP4 banayenge. Shuru karne ke liye paid account zaroori nahi hai.
 
----
+### Rasta 1   /   Bina API key ke
 
-## 2. The 4-layer architecture (matches your usual pattern)
+Pehle pages 2 aur 3 follow karein. Phir seedha page 6 par jaayein. My script mein apna matn paste karein aur Record myself se awaaz record karein. Render ke liye internet aur available public Space chahiye.
 
-| Layer | File | Job |
-|---|---|---|
-| 1. Provider logic | `backend/llm_providers.py` | Which LLM company/API answers the request |
-| 2. Prompts | `backend/prompts.py` | What we ask the LLM to do |
-| 3. Chains | `backend/chains.py` | Wires prompt → model → parser together |
-| 4. API / UI | `backend/main.py`, `frontend/` | Talks to the person |
+### Rasta 2   /   AI se script likhwayein
 
-Same separation you used in CareerBridge: swap Mistral for Groq by changing
-one line in `.env`, and nothing else in the codebase needs to know.
+Page 4 par Groq ki key banayein. Gemini aur ElevenLabs optional hain. Page 5 par voice aur video ki settings hain. Dono servers page 6 par start honge.
 
----
+[Project ka source code dekhein](https://github.com/nomankhan0347893-web/Auto-video-creator)
 
-## 3. "How the project works, step by step" — mapped to code
+**Guide ka naqsha**
 
-**Step 1 — person types a topic.**
-`frontend/src/components/TopicScreen.jsx` — a textarea + submit button.
+02 Tools   /   03 Install   /   04 Script keys   /   05 Voice aur render
+06 Servers   /   07 Pehli video   /   08 Errors aur dobara start
 
-**Step 2 — website writes a script with a language model.**
-This is the actual **LangChain** part. In `backend/chains.py`:
+## 2. Pehle ye tools install karein
 
-```python
-script_chain = script_prompt | llm | StrOutputParser()
-script_chain.invoke({"topic": topic})
-```
+Har purple link par click karke official download page kholein.
 
-Read the `|` as "then send the output into." This is called an **LCEL chain**
-(LangChain Expression Language) — LangChain's way of composing three separate
-concerns (a prompt template, a model, an output parser) into one pipeline you
-call with `.invoke()`. Nothing here is Mistral-specific; if `llm` were a Groq
-or Gemini object instead, the exact same line of code would still work. That's
-the entire point of using LangChain instead of calling each provider's raw API
-directly — your chain code never has to change when you swap providers.
+[01    Git for Windows](https://git-scm.com/download/win)
 
-**Step 3 — approve or try again.**
-`backend/main.py` → `/api/script/{id}/regenerate` and `/api/script/{id}/approve`.
-`frontend/src/components/ScriptScreen.jsx` renders the two buttons.
+Windows installer chalayein. Default options aam tor par kaafi hain. Git se project ki copy milegi.
 
-**Step 4 — script → voice recording.**
-`backend/tts_service.py` sends the approved script to ElevenLabs and saves
-the returned MP3. This step is **not** LangChain — LangChain is for
-LLM/reasoning steps; ElevenLabs is a plain audio API, so it's called directly
-with `requests`.
+[02    Python 3.12, 64-bit](https://www.python.org/downloads/windows/)
 
-**Step 5 — approve or regenerate the voice.**
-`frontend/src/components/VoiceScreen.jsx` — an `<audio>` player with the same
-approve / try-again pattern as the script screen.
+Python 3.12 ka Windows installer ya Python Install Manager use karein. Manager mein py install 3.12 chalayein. Classic installer mein Python launcher aur Add Python to PATH select karein.
 
-**Step 6 — photo upload.**
-`frontend/src/components/PhotoAndVideoScreen.jsx`, `POST /api/photo/{id}`.
+[03    Node.js 24 LTS](https://nodejs.org/en/download)
 
-**Step 7 — photo + approved audio → talking video.**
-`backend/talking_photo_service.py` supports **both** options the PDF
-mentions, switchable via `.env`:
-- `TALKING_PHOTO_PROVIDER=heygen` → hosted API, no GPU needed.
-- `TALKING_PHOTO_PROVIDER=sadtalker` → free Hugging Face Space via `gradio_client`.
+Windows x64 installer mein npm bhi install karein. Ye frontend ke liye hai.
 
-**Step 8 — show and download the finished video.**
-`GET /api/video-file/{id}` streams the file back; the frontend shows a
-`<video>` tag and a download link.
+[04    FFmpeg aur FFprobe](https://ffmpeg.org/download.html)
 
----
+Windows builds mein Gyan ka full build lein. ZIP extract karein. Jis bin folder mein ffmpeg.exe aur ffprobe.exe hain us ka path copy karein. Start menu se Edit environment variables for your account kholein. User variables mein Path > Edit > New se ye path add karein.
 
-## 4. Why Mistral instead of OpenAI
+### Nayi PowerShell window mein check karein
 
-`langchain-mistralai` is Mistral's own official LangChain integration
-(installed in `requirements.txt`). It behaves exactly like every other
-LangChain chat model — same `.invoke()`, same prompt template format — which
-is why swapping it into `llm_providers.py` didn't require touching
-`prompts.py` or `chains.py` at all:
+~~~
+git --version
+py -3.12 --version
+node --version
+npm.cmd --version
+ffmpeg -version
+ffprobe -version
+~~~
 
-```python
-from langchain_mistralai import ChatMistralAI
-llm = ChatMistralAI(model="mistral-small-latest", api_key=...)
-```
+Har command par version nazar aana chahiye. Agar koi command missing hai to page 8 dekhein.
 
-Get a free key at console.mistral.ai. `llm_providers.py` also keeps Groq,
-Gemini, and OpenRouter wired up as instant fallbacks — the same "several
-free accounts" mindset the PDF recommends for ElevenLabs applies to LLM
-providers too, since a whole class hitting one free tier at once will
-exhaust it fast.
+## 3. Project ki local copy
 
-### 4b. OpenRouter — a fourth option, and why it's not OpenAI
+Commands ek ek karke PowerShell mein chalayein. Folder ke naam ko na badlein.
 
-OpenRouter is a separate company from OpenAI. It's a routing service: one
-API key gives you access to models from Mistral, Meta, Google, and others,
-including many free-tier models (any model slug ending in `:free` on
-openrouter.ai/models). It just happens to expose its API in the same
-*shape* OpenAI's API uses, so LangChain's `ChatOpenAI` class can talk to it —
-you just point `base_url` at OpenRouter's address and use an OpenRouter key
-instead of an OpenAI one. No request ever touches OpenAI's servers:
+### 01    GitHub se download karein
 
-```python
-from langchain_openai import ChatOpenAI
-llm = ChatOpenAI(
-    model="mistralai/mistral-small-3.1-24b-instruct:free",
-    api_key=os.getenv("OPENROUTER_API_KEY"),
-    base_url="https://openrouter.ai/api/v1",
-)
-```
+~~~
+Set-Location $HOME
+git clone https://github.com/nomankhan0347893-web/Auto-video-creator.git
+Set-Location Auto-video-creator
+Get-ChildItem -Name
+~~~
 
-This is handy as a "backup for your backup" — if Mistral's direct API, Groq,
-*and* Gemini all hit rate limits during class testing, OpenRouter can often
-still serve a free Mistral or Llama model through its own pool.
+Is folder ko project root kehte hain. Yahan backend aur frontend dikhne chahiye. Agar pehle hi clone kiya hua hai to us folder mein jaayein aur clone dobara na karein.
 
----
+### 02    Python ka alag environment banayein
 
-## 5. "Tools you can use" — what this build actually uses
+~~~
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+~~~
 
-| PDF suggestion | What this build uses | Why |
-|---|---|---|
-| React for the website | React (Vite), 4 components | matches PDF exactly |
-| Language model for script | **Mistral** via LangChain (Groq/Gemini/OpenRouter as backup) | your no-OpenAI requirement |
-| ElevenLabs for voice | ElevenLabs REST API | matches PDF exactly |
-| SadTalker or HeyGen for talking photo | both implemented, pick via `.env` | matches PDF exactly |
+Installation complete hone dein. Hum seedha .venv ka Python chala rahe hain, is liye activate command ya PowerShell ki execution policy badalne ki zaroorat nahi.
 
----
+### 03    Backend ki settings file banayein
 
-## 6. Running it locally
+~~~
+if (!(Test-Path backend\.env)) {
+  Copy-Item backend\.env.example backend\.env
+}
+notepad backend\.env
+~~~
 
-```bash
-# backend
-cd backend
-python -m venv venv && source venv/bin/activate   # or venv\Scripts\activate on Windows
-pip install -r requirements.txt
-cp .env.example .env    # fill in your real keys
-uvicorn main:app --reload
+**File ka naam check karein**
 
-# frontend (new terminal)
-cd frontend
-npm create vite@latest . -- --template react
-npm install
-npm install -D tailwindcss postcss autoprefixer
-npx tailwindcss init -p
-npm run dev
-```
+File backend\.env honi chahiye, .env.txt nahi. Is mein TALKING_PHOTO_PROVIDER=sadtalker rehne dein. Agar aap My script use karenge to file save karke page 6 par jaayein.
 
-(The `create_file` output already gives you `src/App.jsx` and
-`src/components/*` — just make sure Tailwind is configured to scan `src/**`
-in `tailwind.config.js`, and import `index.css` with the three `@tailwind`
-directives in `App.jsx`'s entry point.)
+## 4. Groq ki API key banayein
 
----
+AI draft ke liye sirf apne selected provider ki key chahiye.
 
-## 7. "Things to remember about free tools" — how the code handles this
+[Groq Console   /   API Keys](https://console.groq.com/keys)
 
-- **ElevenLabs limits**: `tts_service.py` raises a clear `RuntimeError` with
-  ElevenLabs' own error message on failure, so you'll see "quota exceeded"
-  instead of a generic crash — makes it obvious when to switch accounts.
-- **Slow talking-photo renders**: `PhotoAndVideoScreen.jsx`'s button text
-  changes to "this can take a minute" while loading, and `talking_photo_service.py`
-  polls HeyGen every 5 seconds instead of a single blocking call, so it never
-  looks frozen.
-- **Approved assets never drift**: `main.py`'s `SESSION_STORE` only lets step
-  N read from step N-1's `approved_*` key — e.g. `/api/voice/{id}` fails with
-  a 400 unless `approved_script` exists. There's no code path where the final
-  video can use an unapproved script or audio file.
+1. Sign in karein. Zaroorat par email verify karein aur apni organization select karein.
 
----
+2. Create API Key par click karein. Naam auto-video-local rakh sakte hain. Key banne par copy karein.
 
-## 8. What to submit (per the PDF)
+3. Notepad mein backend\.env kholein. GROQ_API_KEY= ke baad apni asli key paste karein. Neeche sirf misaal hai. Placeholder ko poora replace karein.
 
-1. The running website — deploy backend (Render/Railway) + frontend (Vercel), or run locally for the demo.
-2. Three sample videos, different topics + photos.
-3. A short doc (this GUIDE.md, trimmed down, works well) explaining each tool choice.
-4. A screen recording of one full run, topic → download.
+~~~
+GROQ_API_KEY=YOUR_GROQ_KEY
+~~~
 
-## 9. What's deliberately left out (per the PDF's "what will not be included")
+4. Ctrl+S dabayein. Agar backend chal raha hai to us terminal mein Ctrl+C dabakar page 6 ki start command dobara chalayein. App mein AI draft aur Groq · GPT-OSS 20B select karein.
 
-No YouTube auto-upload, no multi-language support, no auto background music —
-all listed in `main.py`'s comments as "future work," not built here.
+[Doosra option   /   Google AI Studio](https://aistudio.google.com/apikey)
+
+Gemini ke liye sign in karein. API Keys mein project select ya import karke Create API key karein. Key copy karke GOOGLE_API_KEY ke samne paste karein. App mein Gemini select karein.
+
+~~~
+GOOGLE_API_KEY=YOUR_GOOGLE_KEY
+~~~
+
+**Apni key private rakhein**
+
+Key GitHub, screenshots, comments ya VITE_ variables mein na daalein. Agar key share ho jaaye to provider se revoke karke nayi banayein. Quota aur billing apne account mein check karein.
+
+## 5. Awaaz aur render ki settings
+
+Har voice service ke liye account banana zaroori nahi hai.
+
+### Bina key ke voice options
+
+Edge mein Urdu ke liye Male ya Female select karein. Urdu script se shuru karein aur pronunciation zaroor sunein. Google gTTS bhi online hai. Piper ke English models pehli dafa download hote hain. Record myself ke liye browser mein microphone allow karein.
+
+[ElevenLabs   /   API key ki instructions](https://elevenlabs.io/docs/help-center/technical/how-do-i-authorize-myself-using-an-api-key)
+
+ElevenLabs mein sign in karke Developers > API Keys kholein. Create Key se nayi key banayein. Agar permissions restrict kar rahe hain to Text to Speech ki access dein. Key ko backend\.env mein save karein. Is option par credits lag sakte hain.
+
+~~~
+ELEVENLABS_API_KEY=YOUR_ELEVENLABS_KEY
+~~~
+
+### Video render ki default settings
+
+~~~
+TALKING_PHOTO_PROVIDER=sadtalker
+SADTALKER_TIMEOUT_SECONDS=300
+~~~
+
+[Optional   /   Hugging Face access token](https://huggingface.co/settings/tokens)
+
+Pehle bina token test karein. Agar trusted Space ke liye login chahiye to New token se limited read access wala token banayein. Backend file mein HF_TOKEN wali line se # hata kar token paste karein. Ek specific compatible Space ke liye SADTALKER_SPACE=owner/space mein us ka asli ID likhein.
+
+**Upload se pehle**
+
+Default pipeline tasveer aur awaaz alag alag public Hugging Face Spaces ko bhej sakti hai. Sirf ijazat wala material use karein. Cancel karne se pehle bheji hui files wapas nahi aatin.
+
+## 6. Dono servers start karein
+
+Do PowerShell windows kholein. App use karte waqt dono khuli rakhein.
+
+### Terminal 1    /    FastAPI backend
+
+~~~
+Set-Location "$HOME\Auto-video-creator\backend"
+..\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8080
+~~~
+
+Application startup complete aane ka intezar karein. Neeche link kholne par {"status":"ok"} milna chahiye. Is window mein frontend ki commands na chalayein.
+
+[Backend test   /   http://127.0.0.1:8080/](http://127.0.0.1:8080/)
+
+[API documentation   /   http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs)
+
+### Terminal 2    /    React frontend
+
+~~~
+Set-Location "$HOME\Auto-video-creator\frontend"
+npm.cmd ci
+npm.cmd run dev -- --port 5173 --strictPort
+~~~
+
+npm.cmd ci pehli baar packages install karta hai. Vite start hone par neeche wala address browser mein kholein. Idea, Script, Voice aur Video ke steps dikhne chahiye.
+
+[Editor kholein   /   http://localhost:5173](http://localhost:5173)
+
+**Agar aapne folder kahin aur rakha hai**
+
+Dono Set-Location commands mein $HOME\Auto-video-creator ki jagah apna project path likhein. Local setup mein VITE_API_URL khaali set na karein. Agar frontend\.env mein purana URL hai to us line ko hata kar Vite restart karein.
+
+## 7. Pehli video banayein
+
+Shuru mein chhota sample rakhein. Is se har step check karna aasaan hai.
+
+### 01    Idea
+
+Video idea mein Solar panels likhein. My script select karke neeche ka matn paste karein aur Review script dabayein. AI ke liye Roman Urdu, Short story, 20 seconds aur Groq ke saath Generate script dabayein.
+
+~~~
+Sooraj ki roshni jab solar panel par parti hai,
+to us ke cells bijli banate hain.
+~~~
+
+### 02    Script
+
+Matn parh kar ghaltiyan theek karein. Rewrite draft ke liye provider key chahiye. Jab matn tayyar ho to Choose voice par click karein.
+
+### 03    Voice
+
+Record myself > Start recording par click karein. Matn parhein, Stop recording dabayein aur take sunein. Ya AI voice se service, language aur available voice select karke Generate audio dabayein. Preview ke baad Use narration par click karein.
+
+### 04    Video
+
+Saaf, saamne se li hui JPEG ya PNG lagayein. Tasveer 8 MB aur 25 megapixels se kam rakhein. Pehli baar Original frame rakhein. Doosre options mein 9:16, 1:1 aur 16:9 ke saath 480p, 720p ya 1080p milte hain.
+
+Burn-in subtitles, brand name aur color optional hain. Create video dabayein. Render complete hone par preview dekhein aur Download last export se MP4 save karein.
+
+**Dobara export**
+
+Frame badal kar Export with these settings dabayein. Wohi render dobara use ho sakta hai. Subtitles ki timing script se estimate hoti hai. Download se pehle sync check karein.
+
+## 8. Agar koi step ruk jaaye
+
+Pehle woh terminal dekhein jahan error aaya hai.
+
+### Command not found ya ModuleNotFoundError
+
+Terminal dobara kholein aur page 2 ke versions check karein. Python error ke liye project root se page 3 ki pip install command chalayein. FFmpeg ki bin directory Path mein honi chahiye.
+
+### Cannot reach the server ya port in use
+
+Page 6 ka backend test kholein. Apne purane server ki window mein Ctrl+C dabayein. Phir backend 8080 aur frontend 5173 par start karein. Browser mein localhost:5173 hi kholein.
+
+### Script ya voice generate nahi hoti
+
+Selected service ki key, account access aur quota check karein. .env badalne ke baad backend restart karein. 401 par key check karein. 429 par quota ya rate limit check karein. My script aur Record myself se workflow test kar sakte hain.
+
+### Render fail ho gaya
+
+Public Space offline, busy ya incompatible ho sakta hai. Internet, ffmpeg aur ffprobe check karein. Chhoti recording se retry karein. Server restart se approvals reset hote hain. Recent drafts mein script mil sakti hai, photo aur recording dobara deni hongi.
+
+### Agli baar project kaise chalayein?
+
+Kaam ke baad dono terminals mein Ctrl+C dabayein. Agli baar page 6 ki commands chalayein. npm.cmd ci aur Python installation tabhi repeat karein jab dependencies badlein ya install missing ho.
+
+**Apni files ka khayal rakhein**
+
+Browser mein 12 drafts tak save hote hain. Backend ke uploaded_photos, generated_audio aur generated_videos folders mein files reh sakti hain. Public post mein .env ya personal media share na karein.
