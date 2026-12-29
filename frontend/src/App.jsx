@@ -512,7 +512,7 @@ export default function App() {
                           value={provider}
                           change={setProvider}
                           options={{
-                            ...(!legacySpace && { groq: "Groq · GPT-OSS 20B" }),
+                            groq: legacySpace ? "Groq" : "Groq · GPT-OSS 20B",
                             gemini: "Gemini · Flash Lite",
                           }}
                         />

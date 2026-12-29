@@ -14,6 +14,9 @@ async function parseError(res) {
   const text = await res.text();
   try {
     const data = JSON.parse(text);
+    if (typeof data.detail === "string" && data.detail.includes("GROQ_API_KEY")) {
+      return "Groq is unavailable on this server. Choose Gemini or try again after the server key is configured.";
+    }
     return (
       (Array.isArray(data.detail) ? data.detail[0]?.msg : data.detail) ||
       text ||
