@@ -371,7 +371,7 @@ export default function App() {
           controller.signal,
         );
         const url = api.BASE_URL + res.video_url + "?v=" + Date.now();
-        setVideo(url);
+        if (!browserExport) setVideo(url);
         clearInterval(poll);
         setRendering(false);
         if (browserExport) {
@@ -379,7 +379,7 @@ export default function App() {
           const response = await fetch(url, { signal: controller.signal });
           if (!response.ok)
             throw Error(
-              "Cannot read the original MP4. Download it and use Edit existing MP4.",
+              "Cannot load the generated video. Please retry.",
             );
           original.current = await response.blob();
           if (brand.trim() || captions !== "off" || frame !== "original")
@@ -791,11 +791,11 @@ export default function App() {
                   disabled={!file && !imported}
                   onClick={render}
                 >
-                  {video || imported
+                  {video || output || imported
                     ? "Export with these settings"
                     : "Create video"}
                 </button>
-                {(video || output) && (
+                {!busy && (video || output) && (
                   <>
                     <video controls playsInline src={outputUrl || video} />
                     <a
