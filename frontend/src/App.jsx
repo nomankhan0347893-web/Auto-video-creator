@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import * as api from "./api";
 
+// The legacy production Space has Gemini configured. Keep local providers intact.
+const legacySpace = api.BASE_URL.startsWith("https://noman112345-auto-video-creator-api.hf.space/");
 const steps = ["Idea", "Script", "Voice", "Video"];
 const engines = {
   eleven: "ElevenLabs · Uses credits",
@@ -96,7 +98,7 @@ export default function App() {
 
   const [step, go] = useState(0),
     [topic, setTopic] = useState(""),
-    [provider, setProvider] = useState("groq"),
+    [provider, setProvider] = useState(legacySpace ? "gemini" : "groq"),
     [length, setLength] = useState("20s");
   const [id, setId] = useState(""),
     [script, setScript] = useState("");
@@ -347,7 +349,7 @@ export default function App() {
       }
       const controller = new AbortController();
       abort.current = controller;
-      setBusy("Starting render…");
+      setBusy("Rendering video… Keep this tab open. This can take several minutes.");
       const poll = setInterval(async () => {
         try {
           const { stage } = await api.renderStatus(id);
@@ -510,7 +512,7 @@ export default function App() {
                           value={provider}
                           change={setProvider}
                           options={{
-                            groq: "Groq · GPT-OSS 20B",
+                            ...(!legacySpace && { groq: "Groq · GPT-OSS 20B" }),
                             gemini: "Gemini · Flash Lite",
                           }}
                         />
