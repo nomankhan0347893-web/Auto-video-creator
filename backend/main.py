@@ -16,7 +16,7 @@ from threading import Event
 
 class ScriptRequest(BaseModel):
     topic: str = Field(max_length=1500)
-    provider: Literal["groq", "gemini"] = "groq"
+    provider: Literal["gemini"] = "gemini"
     length: str = "short"
     language: Literal["Roman Urdu", "English", "Urdu", "Hindi"] = "Roman Urdu"
     style: Literal["Explainer", "Product demo", "Short story", "Quick tips"] = "Explainer"
@@ -24,7 +24,7 @@ class ScriptRequest(BaseModel):
 
 
 class RegenerateRequest(BaseModel):
-    provider: Literal["groq", "gemini"] = "groq"
+    provider: Literal["gemini"] = "gemini"
 
 
 class Edit(BaseModel):

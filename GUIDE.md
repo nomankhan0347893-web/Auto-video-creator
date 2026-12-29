@@ -17,7 +17,7 @@ Pehle pages 2 aur 3 follow karein. Phir seedha page 6 par jaayein. My script mei
 
 ### Rasta 2   /   AI se script likhwayein
 
-Page 4 par Groq ki key banayein. Gemini aur ElevenLabs optional hain. Page 5 par voice aur video ki settings hain. Dono servers page 6 par start honge.
+Page 4 par Gemini ki key banayein. ElevenLabs optional hai. Page 5 par voice aur video ki settings hain. Dono servers page 6 par start honge.
 
 [Project ka source code dekhein](https://github.com/nomankhan0347893-web/Auto-video-creator)
 
@@ -97,31 +97,23 @@ notepad backend\.env
 
 File backend\.env honi chahiye, .env.txt nahi. Is mein TALKING_PHOTO_PROVIDER=sadtalker rehne dein. Agar aap My script use karenge to file save karke page 6 par jaayein.
 
-## 4. Groq ki API key banayein
+## 4. Gemini ki API key banayein
 
 AI draft ke liye sirf apne selected provider ki key chahiye.
 
-[Groq Console   /   API Keys](https://console.groq.com/keys)
+[Google AI Studio   /   API Keys](https://aistudio.google.com/apikey)
 
-1. Sign in karein. Zaroorat par email verify karein aur apni organization select karein.
+1. Sign in karein. Zaroorat par email verify karein aur apna project select ya import karein.
 
 2. Create API Key par click karein. Naam auto-video-local rakh sakte hain. Key banne par copy karein.
 
-3. Notepad mein backend\.env kholein. GROQ_API_KEY= ke baad apni asli key paste karein. Neeche sirf misaal hai. Placeholder ko poora replace karein.
-
-~~~
-GROQ_API_KEY=YOUR_GROQ_KEY
-~~~
-
-4. Ctrl+S dabayein. Agar backend chal raha hai to us terminal mein Ctrl+C dabakar page 6 ki start command dobara chalayein. App mein AI draft aur Groq · GPT-OSS 20B select karein.
-
-[Doosra option   /   Google AI Studio](https://aistudio.google.com/apikey)
-
-Gemini ke liye sign in karein. API Keys mein project select ya import karke Create API key karein. Key copy karke GOOGLE_API_KEY ke samne paste karein. App mein Gemini select karein.
+3. Notepad mein backend\.env kholein. GOOGLE_API_KEY= ke baad apni asli key paste karein. Neeche sirf misaal hai. Placeholder ko poora replace karein.
 
 ~~~
 GOOGLE_API_KEY=YOUR_GOOGLE_KEY
 ~~~
+
+4. Ctrl+S dabayein. Agar backend chal raha hai to us terminal mein Ctrl+C dabakar page 6 ki start command dobara chalayein. App mein AI draft select karein.
 
 **Apni key private rakhein**
 
@@ -197,7 +189,7 @@ Shuru mein chhota sample rakhein. Is se har step check karna aasaan hai.
 
 ### 01    Idea
 
-Video idea mein Solar panels likhein. My script select karke neeche ka matn paste karein aur Review script dabayein. AI ke liye Roman Urdu, Short story, 20 seconds aur Groq ke saath Generate script dabayein.
+Video idea mein Solar panels likhein. My script select karke neeche ka matn paste karein aur Review script dabayein. AI ke liye Roman Urdu, Short story, 20 seconds ke saath Generate script dabayein.
 
 ~~~
 Sooraj ki roshni jab solar panel par parti hai,

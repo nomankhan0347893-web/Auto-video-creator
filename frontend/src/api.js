@@ -14,9 +14,6 @@ async function parseError(res) {
   const text = await res.text();
   try {
     const data = JSON.parse(text);
-    if (typeof data.detail === "string" && data.detail.includes("GROQ_API_KEY")) {
-      return "Groq is unavailable on this server. Choose Gemini or try again after the server key is configured.";
-    }
     return (
       (Array.isArray(data.detail) ? data.detail[0]?.msg : data.detail) ||
       text ||
@@ -38,24 +35,23 @@ function fileToBase64(file) {
 
 export async function createScript(
   topic,
-  provider = "groq",
   length = "short",
   options = {},
 ) {
   const res = await fetch(`${BASE_URL}/v1/script`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ topic, provider, length, ...options }),
+    body: JSON.stringify({ topic, length, ...options, provider: "gemini" }),
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json(); // { session_id, script }
 }
 
-export async function regenerateScript(sessionId, provider = "groq") {
+export async function regenerateScript(sessionId) {
   const res = await fetch(`${BASE_URL}/v1/script/${sessionId}/regenerate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider }),
+    body: JSON.stringify({ provider: "gemini" }),
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();

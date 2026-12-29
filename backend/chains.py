@@ -39,11 +39,7 @@ DURATION_MAP = {
 
 
 def build_script_chain(provider: str | None = None, length: str = "short"):
-    """
-    Returns a fresh chain bound to whichever provider is requested.
-    We rebuild it per-request (instead of a global singleton) so the
-    'provider' query param can switch between Groq/Gemini live.
-    """
+    """Build a Gemini chain for the requested duration."""
     llm = get_llm(provider)
     if length == "long":
         prompt = long_script_prompt

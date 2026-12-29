@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import * as api from "./api";
 
-// The legacy production Space has Gemini configured. Keep local providers intact.
-const legacySpace = api.BASE_URL.startsWith("https://noman112345-auto-video-creator-api.hf.space/");
 const steps = ["Idea", "Script", "Voice", "Video"];
 const engines = {
   eleven: "ElevenLabs · Uses credits",
@@ -98,7 +96,6 @@ export default function App() {
 
   const [step, go] = useState(0),
     [topic, setTopic] = useState(""),
-    [provider, setProvider] = useState(legacySpace ? "gemini" : "groq"),
     [length, setLength] = useState("20s");
   const [id, setId] = useState(""),
     [script, setScript] = useState("");
@@ -225,12 +222,12 @@ export default function App() {
       async () => {
         const result =
           step === 0
-            ? await api.createScript(topic.trim(), provider, length, {
+            ? await api.createScript(topic.trim(), length, {
                 language: lang,
                 style,
                 draft: manual ? script : "",
               })
-            : await api.regenerateScript(id, provider);
+            : await api.regenerateScript(id);
         setId(result.session_id);
         setLanguage(languages[lang]);
         setScript(result.script);
@@ -507,15 +504,7 @@ export default function App() {
                         ))}
                       </div>
                       <div className="row">
-                        <Select
-                          label="Script model"
-                          value={provider}
-                          change={setProvider}
-                          options={{
-                            groq: legacySpace ? "Groq" : "Groq · GPT-OSS 20B",
-                            gemini: "Gemini · Flash Lite",
-                          }}
-                        />
+                          <div><strong>Script model</strong><p>Gemini · Flash Lite</p></div>
                         <Select
                           label="Target length"
                           value={length}

@@ -21,7 +21,7 @@ if (!(Test-Path backend/.env)) { if (!(Test-Path backend/.env)) { Copy-Item back
 notepad backend/.env
 ```
 
-Keep `TALKING_PHOTO_PROVIDER=sadtalker`. To try it without a script API key, enter a topic and use **My script** with **Record myself**. For AI drafts, add a [Groq key](https://console.groq.com/keys) to the backend file. Never put keys in frontend code.
+Keep `TALKING_PHOTO_PROVIDER=sadtalker`. To try it without a script API key, enter a topic and use **My script** with **Record myself**. For AI drafts, add a [Gemini key](https://aistudio.google.com/apikey) to the backend file. Never put keys in frontend code.
 
 Start the FastAPI backend from the project root:
 
@@ -42,7 +42,7 @@ Open [the editor](http://localhost:5173). Check [API health](http://127.0.0.1:80
 
 ## Workflow
 
-1. Choose a language, template and length. Generate with Groq or Gemini, or paste a script.
+1. Choose a language, template and length. Generate with Gemini, or paste a script.
 2. Edit the draft. Choose Edge, Google gTTS, Piper, ElevenLabs or a microphone recording.
 3. Approve the voice, add a portrait, and choose the frame, subtitles and branding.
 4. Render and download the MP4. Re-export the same result with different settings using FFmpeg.
